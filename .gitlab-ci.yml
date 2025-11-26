@@ -1,0 +1,25 @@
+stages:
+  - deploy
+
+deploy_wordpress:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - apk add --no-cache git curl tar
+
+    # New directory for this installation
+    - mkdir -p dist
+    - cd dist
+
+    # Pull code from this repository (wp-config, themes, plugins, etc.)
+    - git clone "$CI_REPOSITORY_URL" .
+
+    # Download latest WordPress core into this new directory
+    - curl -LO https://wordpress.org/latest.tar.gz
+    - tar -xzf latest.tar.gz --strip-components=1
+    - rm latest.tar.gz
+
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
