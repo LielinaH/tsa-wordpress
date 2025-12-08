@@ -1,25 +1,49 @@
 stages:
+  - build
   - deploy
 
-deploy_wordpress:
-  stage: deploy
+variables:
+  BUILD_DIR: "dist"
+
+build_wordpress:
+  stage: build
   image: alpine:latest
   script:
-    - apk add --no-cache git curl tar
+    - apk add --no-cache curl tar
+    - rm -rf "$BUILD_DIR"
+    - mkdir -p "$BUILD_DIR"
+    - cd "$BUILD_DIR"
 
-    # New directory for this installation
-    - mkdir -p dist
-    - cd dist
-
-    # Pull code from this repository (wp-config, themes, plugins, etc.)
-    - git clone "$CI_REPOSITORY_URL" .
-
-    # Download latest WordPress core into this new directory
     - curl -LO https://wordpress.org/latest.tar.gz
     - tar -xzf latest.tar.gz --strip-components=1
     - rm latest.tar.gz
+
+    - cp -r "$CI_PROJECT_DIR/wp-content" ./ || true
+    - if [ -f "$CI_PROJECT_DIR/wp-config.php" ]; then cp "$CI_PROJECT_DIR/wp-config.php" ./; fi
 
   artifacts:
     paths:
       - dist/
     expire_in: 1 week
+
+deploy_to_alma:
+  stage: deploy
+  image: alpine:latest
+  needs: ["build_wordpress"]
+  script:
+    - apk add --no-cache rsync openssh-client
+
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan 192.168.1.12 >> ~/.ssh/known_hosts
+
+    - rsync -avz --delete \
+        --exclude 'wp-config.php' \
+        dist/ root@192.168.1.12:/srv/tsa/web/
+
+  environment:
+    name: production
+  when: manual
+  only:
+    - main
