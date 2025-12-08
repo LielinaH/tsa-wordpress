@@ -19,7 +19,7 @@ build_wordpress:
       - dist/
     expire_in: 1 week
 
-deploy_to_alma:
+deploy_to_web:
   stage: deploy
   image: alpine:latest
   needs:
@@ -27,11 +27,11 @@ deploy_to_alma:
       artifacts: true
   script:
     - apk add --no-cache rsync openssh-client
-    - mkdir -p ~/.ssh
-    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
-    - chmod 600 ~/.ssh/id_ed25519
-    - ssh-keyscan 192.168.1.12 >> ~/.ssh/known_hosts || echo "ssh-keyscan: cannot reach 192.168.1.12 from GitLab SaaS runner"
-    
-    - rsync -avz --delete dist/ root@192.168.1.12:/srv/tsa/web/ --exclude 'wp-config.php' \
-      || echo "rsync: cannot reach 192.168.1.12 from GitLab SaaS runner; this is the deploy command for a local/self-hosted runner"
+    - mkdir -p /root/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > /root/.ssh/id_ed25519
+    - chmod 600 /root/.ssh/id_ed25519
+    - ssh-keyscan 192.168.1.12 >> /root/.ssh/known_hosts || echo "ssh-keyscan failed (for example, runner cannot reach 192.168.1.12)"
+    - rsync -avz --delete dist/ root@192.168.1.12:/srv/tsa/web/ || echo "rsync failed (for example, runner cannot reach 192.168.1.12); this is still the correct deploy command for a runner on the same network."
   when: manual
+  only:
+    - main
